@@ -36,11 +36,14 @@ const ABANDONED_PAYMENT_MINUTES = 30;
  * answering it on a two-minute silence would knock a working driver offline for a tunnel, a lift
  * or a signal dead spot, which is a far worse bug than the one this sweep exists to fix.
  *
- * Fifteen minutes is long enough that only a dead process reaches it, and short enough that a
- * driver is told inside one shift rather than at the end of it. The ping loop flushes every 15
- * seconds, so a healthy handset misses roughly sixty consecutive flushes before qualifying.
+ * Two hours. It was fifteen, but installed driver apps request native location updates with a
+ * 50 m minimum displacement, so a driver parked and waiting for a trip sends NO fixes at all and
+ * was being taken offline while still working. Dispatch is unaffected by this number — it has its
+ * own two-minute freshness filter — so the cost of the longer window is only that a genuinely
+ * dead handset reads "online" in the panel for longer. Lower it again once the app's
+ * `distanceInterval` is 0 (apps/driver/src/duty/locationPings.ts) and old builds have aged out.
  */
-const STALE_PRESENCE_MINUTES = 15;
+const STALE_PRESENCE_MINUTES = 120;
 
 async function main(): Promise<void> {
   loadEnv();

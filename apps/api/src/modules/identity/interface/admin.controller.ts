@@ -329,6 +329,9 @@ export function makeAdminControllers(deps: AdminControllerDeps): AdminController
       const filter: Parameters<typeof deps.listDrivers.execute>[0] = {};
       if (input.onboarding_status !== undefined) filter.onboardingStatus = input.onboarding_status;
       if (input.is_verified !== undefined) filter.isVerified = input.is_verified;
+      if (input.can_drive_hill_verified !== undefined) {
+        filter.canDriveHillVerified = input.can_drive_hill_verified;
+      }
       if (input.search !== undefined) filter.search = input.search;
 
       const { drivers, totalItems } = await deps.listDrivers.execute(

@@ -35,6 +35,7 @@ import {
   PageHeader,
   Pagination,
   SearchInput,
+  Select,
   SkeletonTable,
   TopProgressBar,
   Tooltip,
@@ -66,7 +67,9 @@ const COLUMN_WIDTHS = [
   'w-36',  // Actions
 ] as const;
 
-type FilterKey = 'q' | 'status' | 'tab' | 'page';
+type FilterKey = 'q' | 'status' | 'tab' | 'page' | 'hill';
+
+type HillFilter = 'ALL' | 'true' | 'false';
 
 type RowWithSL = AdminDriverListItemDto & { sl: number };
 
@@ -119,6 +122,9 @@ export function DriversScreen() {
   const status = (params.get('status') || 'ALL') as OnboardingStatus | 'ALL';
   const tab = (params.get('tab') || 'verified') as 'verified' | 'requests';
   const page = Math.max(1, Number(params.get('page')) || 1);
+  // Anything other than the two known values (a hand-edited URL) reads as "no filter".
+  const hillParam = params.get('hill');
+  const hill: HillFilter = hillParam === 'true' || hillParam === 'false' ? hillParam : 'ALL';
 
   const query = useDrivers({
     page,
@@ -126,6 +132,7 @@ export function DriversScreen() {
     search: search.trim(),
     onboarding_status: tab === 'verified' ? 'ALL' : status,
     is_verified: tab === 'verified' ? 'true' : 'false',
+    can_drive_hill_verified: hill,
   });
 
   const columns: Column<RowWithSL>[] = [
@@ -403,6 +410,20 @@ export function DriversScreen() {
       <FilterBar>
         <FilterField label="Search" className="flex-1 min-w-64">
           <SearchInput value={typed} onChange={setTyped} placeholder="Search by name or phone" />
+        </FilterField>
+        <FilterField label="Hill driving">
+          <Select
+            value={hill}
+            onValueChange={(value) =>
+              // Resets the page: page 4 of the old result set is usually past the end of the new one.
+              params.set({ hill: value === 'ALL' ? undefined : value, page: undefined })
+            }
+            options={[
+              { value: 'ALL', label: 'All drivers' },
+              { value: 'true', label: 'Hill verified' },
+              { value: 'false', label: 'Not hill verified' },
+            ]}
+          />
         </FilterField>
       </FilterBar>
 

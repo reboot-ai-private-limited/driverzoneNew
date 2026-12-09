@@ -58,6 +58,8 @@ export interface DriverProfilePatch {
 export interface DriverListFilter {
   onboardingStatus?: OnboardingStatus;
   isVerified?: boolean;
+  /** Hill driving verified by an admin. `false` also matches drivers who never had the field set. */
+  canDriveHillVerified?: boolean;
   search?: string;
 }
 

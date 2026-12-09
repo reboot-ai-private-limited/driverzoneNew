@@ -10,6 +10,7 @@ export interface UseDriversParams {
   search?: string;
   onboarding_status?: OnboardingStatus | 'ALL';
   is_verified?: 'true' | 'false' | 'ALL';
+  can_drive_hill_verified?: 'true' | 'false' | 'ALL';
 }
 
 export function useDrivers(params: UseDriversParams) {
@@ -26,6 +27,9 @@ export function useDrivers(params: UseDriversParams) {
         }
         if (params.is_verified && params.is_verified !== 'ALL') {
           query.is_verified = params.is_verified;
+        }
+        if (params.can_drive_hill_verified && params.can_drive_hill_verified !== 'ALL') {
+          query.can_drive_hill_verified = params.can_drive_hill_verified;
         }
         return request<AdminDriverListDto>('/admin/drivers', { token, signal, query });
       },

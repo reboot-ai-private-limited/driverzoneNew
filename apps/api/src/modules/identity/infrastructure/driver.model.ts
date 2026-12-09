@@ -24,6 +24,11 @@ export interface DriverDoc {
 
   isVerified: boolean;
   isOnDuty: boolean;
+  /**
+   * When the driver last went ONLINE. Read only by the presence sweep, so a driver whose last fix
+   * is from a previous shift is not swept before their first fix of this one can arrive.
+   */
+  dutyStartedAt?: Date | null;
   isBlocked: boolean;
   blockedReason?: string | null;
 
@@ -85,6 +90,7 @@ const driverSchema = new Schema<DriverDoc>(
     // they cannot drift (docs/LLD/database-schema.md).
     isVerified: { type: Boolean, default: false },
     isOnDuty: { type: Boolean, default: false },
+    dutyStartedAt: { type: Date, default: null },
     isBlocked: { type: Boolean, default: false },
     blockedReason: { type: String, default: null },
 

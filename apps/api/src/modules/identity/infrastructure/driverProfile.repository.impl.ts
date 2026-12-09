@@ -119,6 +119,11 @@ export class MongoDriverProfileRepository implements DriverProfileRepositoryPort
     if (filter.isVerified !== undefined) {
       query.isVerified = filter.isVerified;
     }
+    if (filter.canDriveHillVerified !== undefined) {
+      // `$ne: true` rather than `false`: older driver documents may not have the field at all, and
+      // "not verified" has to include them.
+      query.canDriveHillVerified = filter.canDriveHillVerified ? true : { $ne: true };
+    }
     if (filter.search !== undefined && filter.search.trim() !== '') {
       const searchRegex = new RegExp(filter.search.trim().replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&'), 'i');
       query.$or = [
@@ -263,7 +268,12 @@ export class MongoDriverProfileRepository implements DriverProfileRepositoryPort
   async setDutyStatus(driverId: string, isOnDuty: boolean): Promise<DriverProfile | undefined> {
     if (!mongoose.Types.ObjectId.isValid(driverId)) return undefined;
 
-    const doc = await DriverModel.findByIdAndUpdate(driverId, { $set: { isOnDuty } }, { new: true })
+    // Going online stamps `dutyStartedAt` for the presence sweep. Going offline leaves it alone.
+    const doc = await DriverModel.findByIdAndUpdate(
+      driverId,
+      { $set: isOnDuty ? { isOnDuty, dutyStartedAt: new Date() } : { isOnDuty } },
+      { new: true },
+    )
       .lean()
       .exec();
     return doc === null ? undefined : toDomain(doc as unknown as RawDriver);
@@ -351,9 +361,21 @@ export class MongoDriverProfileRepository implements DriverProfileRepositoryPort
      * The `isOnDuty: true` predicate is what makes this idempotent — a driver swept last tick no
      * longer matches, so a re-run cannot notify them twice.
      */
+    /*
+     * "STALE" MEANS SILENT SINCE THE CUTOFF, MEASURED FROM THE LATER OF THE LAST FIX AND THE START
+     * OF THIS SHIFT. A driver who last pinged yesterday and goes online now has an old
+     * `lastLocationAt` until their first fix lands; without the `dutyStartedAt` clause they were
+     * swept on the next tick. Documents with no `dutyStartedAt` (on duty before this field
+     * existed) fall back to the location check alone.
+     */
+    const staleClause = [
+      { $or: [{ lastLocationAt: { $lt: cutoff } }, { lastLocationAt: null }] },
+      { $or: [{ dutyStartedAt: { $lt: cutoff } }, { dutyStartedAt: null }] },
+    ];
+
     const stale = await DriverModel.find({
       isOnDuty: true,
-      $or: [{ lastLocationAt: { $lt: cutoff } }, { lastLocationAt: null }],
+      $and: staleClause,
     })
       .select('_id')
       .limit(limit)
@@ -373,7 +395,7 @@ export class MongoDriverProfileRepository implements DriverProfileRepositoryPort
       {
         _id: { $in: ids },
         isOnDuty: true,
-        $or: [{ lastLocationAt: { $lt: cutoff } }, { lastLocationAt: null }],
+        $and: staleClause,
       },
       { $set: { isOnDuty: false } },
     ).exec();

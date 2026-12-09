@@ -264,6 +264,12 @@ export const adminDriverListQuerySchema = z.object({
     .enum(['true', 'false'])
     .transform((v) => v === 'true')
     .optional(),
+  // Whether an admin has verified the driver for hill driving. Enum of the two literals for the
+  // same reason `is_verified` is: `z.coerce.boolean()` reads the string 'false' as true.
+  can_drive_hill_verified: z
+    .enum(['true', 'false'])
+    .transform((v) => v === 'true')
+    .optional(),
   search: z.string().trim().optional(),
 });
 

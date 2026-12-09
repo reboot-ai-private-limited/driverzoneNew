@@ -77,8 +77,8 @@ export class SendOtpUseCase {
      * them a countdown instead of the code — the button would be decorative, and they would be
      * stuck until it lapsed on a message that was never coming.
      *
-     * THE HOURLY CAPS BELOW ARE NOT SKIPPED, and they are the real defence. Five sends per phone
-     * and ten per IP still bound this at a handful of messages an hour for any one number, so
+     * THE HOURLY CAPS BELOW ARE NOT SKIPPED, and they are the real defence. The per-phone and
+     * per-IP caps (see `otpChallenge.entity.ts` for the current figures) still bound this at a handful of messages an hour for any one number, so
      * the exemption cannot be turned into a way to spend the SMS wallet or hammer somebody
      * else's handset. The cooldown was pacing a human; the caps stop a machine.
      */

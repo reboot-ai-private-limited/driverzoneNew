@@ -29,8 +29,24 @@ export function buildAuthRouter(role: Role, controllers: AuthControllers): Route
     message: 'Too many attempts from this connection. Please try again shortly.',
   });
 
+  /*
+   * VERIFY HAS ITS OWN, HIGHER BUDGET, and its own counter. It used to share `otpFlood` with send,
+   * so many drivers or customers behind one shared IP (an office, a carrier NAT) spent each other's
+   * 30 requests per 15 minutes and were refused at the verify step with a code in hand.
+   *
+   * Raising this is safe where raising send is not: a verify costs nothing (no SMS or WhatsApp is
+   * sent), and guessing is bounded per code by `OTP_MAX_ATTEMPTS` (5), not by this limiter. Admin
+   * keeps the old figure — a handful of staff do not need the headroom.
+   */
+  const verifyFlood = rateLimitMiddleware({
+    windowMs: 15 * 60 * 1000,
+    max: role === 'ADMIN' ? 30 : 100,
+    prefix: `otp-verify:${role}`,
+    message: 'Too many attempts from this connection. Please try again shortly.',
+  });
+
   router.post('/otp/send', otpFlood, controllers.sendOtp);
-  router.post('/otp/verify', otpFlood, controllers.verifyOtp);
+  router.post('/otp/verify', verifyFlood, controllers.verifyOtp);
 
   // Refresh is deliberately more permissive: a legitimate client refreshes every ~12 minutes,
   // but one behind a corporate NAT shares its IP with everyone else there.

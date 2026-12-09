@@ -327,7 +327,7 @@ describe('SendOtpUseCase', () => {
 
   /*
    * THE CAPS ARE NOT EXEMPT, and they are what stops the bypass becoming a way to spend the SMS
-   * wallet or hammer somebody else's handset. Five per phone per hour holds whatever channel is
+   * wallet or hammer somebody else's handset. The per-phone hourly cap holds whatever channel is
    * asked for.
    */
   it('still enforces the hourly cap on an SMS request', async () => {
@@ -355,7 +355,7 @@ describe('SendOtpUseCase', () => {
   });
 
   it('stops sending once the hourly cap for a number is passed', async () => {
-    const store = fakeStore({ sendCount: 5 });
+    const store = fakeStore({ sendCount: OTP_MAX_SENDS_PER_PHONE_PER_HOUR + 1 });
     const useCase = new SendOtpUseCase(store, fakeSender(), fakeAccounts(), PEPPER);
 
     expect(await codeOfRejection(useCase.execute({ role: 'CUSTOMER', phone: '+919876543210' }))).toBe(

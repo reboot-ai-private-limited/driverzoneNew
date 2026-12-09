@@ -21,14 +21,22 @@ export const OTP_MAX_ATTEMPTS = 5;
 /** Seconds between sends to one number. Long enough to blunt SMS-pumping, short enough to resend. */
 export const OTP_RESEND_COOLDOWN_SECONDS = 60;
 
-/** Per-phone hourly cap — the figure fixed in docs/LLD/architecture.md. */
-export const OTP_MAX_SENDS_PER_PHONE_PER_HOUR = 5;
+/**
+ * Per-phone hourly cap. The spec in docs/LLD/architecture.md said 5; raised to 8 so a driver who
+ * mistypes or whose message is slow is not locked out of their own number inside the hour. The
+ * 60-second resend cooldown still bounds how fast those eight can be spent.
+ */
+export const OTP_MAX_SENDS_PER_PHONE_PER_HOUR = 8;
 
 /**
  * Per-IP hourly cap. Not in the original spec: the per-phone cap alone does nothing against one
  * source walking a range of numbers, which is what enumeration looks like.
+ *
+ * Raised from 10 to 30 because many drivers and customers share one IP (an office, a mobile
+ * carrier's NAT) and were spending each other's budget. Still a real bound on enumeration: one
+ * source can reach at most 30 numbers an hour, and a send to an unknown ADMIN number costs nothing.
  */
-export const OTP_MAX_SENDS_PER_IP_PER_HOUR = 10;
+export const OTP_MAX_SENDS_PER_IP_PER_HOUR = 30;
 
 /**
  * A 6-digit code, zero-padded so every code is the same length.

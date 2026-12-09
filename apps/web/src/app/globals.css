@@ -10,6 +10,58 @@
 @source "../../../../packages/design-system/src";
 
 /**
+ * LARGE SCREENS — the whole panel scales up, from here, once.
+ *
+ * The design system's type scale is fixed pixels (`--text-xs` 12 … `--text-xl` 28) and `html` takes
+ * its font size from `--text-sm`, so on a 1920 or 2560 wide monitor the panel stayed laptop-sized:
+ * small text lost in a lot of empty screen.
+ *
+ * THE FIVE TEXT TOKENS ARE OVERRIDDEN HERE, not edited in `theme.css`. `tokens.drift.test.ts`
+ * holds that file to the numbers React Native uses, and a larger desktop is a property of this
+ * app's viewport, not a new brand scale. Tailwind's `text-*` utilities read the variables at run
+ * time, so redefining them is enough to move every screen.
+ *
+ * ONE KNOB DOES MORE THAN TEXT. `html { font-size: var(--text-sm) }`, and every spacing, size and
+ * radius utility is in rem — so raising `--text-sm` scales padding, row height, avatars and
+ * buttons by the same factor. The result is the page zoomed, not just bigger type crammed into the
+ * old boxes. (It is NOT CSS `zoom`: that breaks Google Maps' click coordinates on the zones page.)
+ *
+ * The fixed-pixel layout tokens (rail, expanded nav, content cap) are scaled by the same factor, or
+ * the nav and page width would stay small beside the larger text.
+ *
+ * Two steps, by CSS pixels not device pixels: ≥1700 (a 1920 monitor; 1536–1600 laptops already have
+ * OS scaling and are left alone) is ×1.14, and ≥2400 (a 2560 monitor) is ×1.43. Nothing below 1700
+ * changes at all.
+ */
+@media (min-width: 1700px) {
+  :root {
+    --text-xs: 14px;
+    --text-sm: 16px;
+    --text-md: 18px;
+    --text-lg: 23px;
+    --text-xl: 32px;
+
+    --spacing-rail: 73px;
+    --spacing-nav-open: 274px;
+    --container-content-max: 2190px;
+  }
+}
+
+@media (min-width: 2400px) {
+  :root {
+    --text-xs: 17px;
+    --text-sm: 20px;
+    --text-md: 23px;
+    --text-lg: 29px;
+    --text-xl: 40px;
+
+    --spacing-rail: 91px;
+    --spacing-nav-open: 343px;
+    --container-content-max: 2750px;
+  }
+}
+
+/**
  * LANDSCAPE, for every print job in the panel.
  *
  * `overflow-visible` (see `DataTable.tsx` and the bookings list/detail screens) stops CSS from
@@ -48,7 +100,9 @@
   color-scheme: light;
 
   /* Matches the SegmentedControl beside it: same height, same radius, same border. */
-  height: 30px;
+  /* 30px at the 14px base, written in rem so it keeps matching the SegmentedControl beside it when
+     the panel scales up on a large screen. */
+  height: calc(30rem / 14);
   width: 100%;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);

@@ -108,10 +108,23 @@ function fakeRepo() {
 
 type SavedCar = { id: string; plateNumber: string; isDefault: boolean };
 
-function build(options: { cars?: SavedCar[]; requirePlate?: boolean } = {}) {
+function build(
+  options: {
+    cars?: SavedCar[];
+    requirePlate?: boolean;
+    /** The quote was already spent on an earlier booking that is now in this status. */
+    spentOn?: BookingStatus;
+  } = {},
+) {
   const repo = fakeRepo();
+  if (options.spentOn !== undefined) {
+    const earlier = { id: 'bkg_old', status: options.spentOn } as Booking;
+    repo.findById = vi.fn(async () => earlier);
+  }
   const quotes: QuoteConsumptionContract = {
-    findById: vi.fn(async () => quote()),
+    findById: vi.fn(async () =>
+      quote(options.spentOn === undefined ? {} : { consumedBy: 'bkg_old' }),
+    ),
     consume: vi.fn(async () => ({ claimed: true, quote: quote() })),
   } as unknown as QuoteConsumptionContract;
   const settings = {
@@ -215,6 +228,29 @@ describe('CreateBookingUseCase — admin booking (manual dispatch)', () => {
     expect(scheduleDispatch).toHaveBeenCalledTimes(1);
     expect(repo.created()[0]?.createdBy).toEqual({ type: 'CUSTOMER', id: 'cus_1' });
     expect(repo.transitions()[0]?.actor).toEqual({ type: 'SYSTEM', id: null });
+  });
+});
+
+describe('CreateBookingUseCase — booking again with a quote an earlier booking already used', () => {
+  it.each(['CANCELLED_BY_CUSTOMER', 'CANCELLED_BY_DRIVER', 'CANCELLED_BY_ADMIN', 'EXPIRED', 'NO_DRIVER_FOUND'] as const)(
+    'asks for a fresh price instead of handing back a %s booking',
+    async (spentOn) => {
+      const { useCase, repo } = build({ spentOn });
+
+      // The customer booked, cancelled, and booked the same trip again on the same quote. They were
+      // being shown the cancelled booking — "auto cancelled" before any driver was searched for.
+      await expect(useCase.execute(input)).rejects.toMatchObject({ code: 'QUOTE_EXPIRED' });
+      expect(repo.created()).toHaveLength(0);
+    },
+  );
+
+  it('still lands a double-tap on the one live booking', async () => {
+    const { useCase, repo } = build({ spentOn: 'SEARCHING' });
+
+    const result = await useCase.execute(input);
+
+    expect(result.booking.id).toBe('bkg_old');
+    expect(repo.created()).toHaveLength(0);
   });
 });
 

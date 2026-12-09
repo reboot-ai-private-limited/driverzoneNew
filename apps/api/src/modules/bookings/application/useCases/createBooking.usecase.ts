@@ -158,10 +158,26 @@ export class CreateBookingUseCase {
       throw AppError.notFound('That quote no longer exists. Please get a new price.');
     }
 
-    // Already booked — return that booking rather than making a second.
+    /*
+     * ALREADY BOOKED — return that booking rather than making a second, but ONLY WHILE IT IS LIVE.
+     *
+     * This exists for a double-tapped Confirm and a retry after a dropped response: the same quote
+     * arrives twice and both must land on the one booking. It was never meant to resurrect a booking
+     * that has ended. A customer who books, cancels, and books the same trip again is still holding
+     * the first quote (the app keeps it for ten minutes, and the pickup and drop are unchanged), so
+     * this used to hand them the CANCELLED booking — the app opened a search screen for it and
+     * showed "cancelled" before any driver was looked for.
+     *
+     * A dead booking means the price was spent on something that is over, so the honest answer is the
+     * one the app already acts on: the price needs refreshing. It re-quotes and the customer books
+     * again.
+     */
     if (quote.consumedBy !== null) {
       const existing = await this.repo.findById(quote.consumedBy);
-      if (existing !== null) return settled(existing);
+      if (existing !== null) {
+        if (isEnded(existing.status)) throw quoteSpent();
+        return settled(existing);
+      }
     }
 
     /*
@@ -269,7 +285,9 @@ export class CreateBookingUseCase {
     if (!claim.claimed) {
       if (claim.reason === 'ALREADY_CONSUMED') {
         const winner = await this.repo.findById(claim.bookingId);
-        if (winner !== null) return settled(winner);
+        // Same rule as above: a racing double-tap lands on the live winner, but a booking that has
+        // already ended is not an answer to "book this again".
+        if (winner !== null && !isEnded(winner.status)) return settled(winner);
       }
 
       /*
@@ -277,12 +295,7 @@ export class CreateBookingUseCase {
        * than an error, so this is a distinct code it can act on. Most of the time nothing has
        * changed and it can proceed silently.
        */
-      throw new AppError({
-        statusCode: 409,
-        code: 'QUOTE_EXPIRED',
-        message: 'That price has expired. Here is an up-to-date one.',
-        isExpected: true,
-      });
+      throw quoteSpent();
     }
 
     const confirmed = await this.repo.transition({
@@ -362,6 +375,33 @@ export class CreateBookingUseCase {
 }
 
 /** A booking with nothing left to pay — cash, or a retry whose charge already went through. */
+/**
+ * A booking that is over, or as good as: cancelled by anyone, expired, completed, or out of drivers.
+ *
+ * `NO_DRIVER_FOUND` is listed although an admin can retry it, because the customer pressing Book
+ * again is a fresh request, not a retry of the one that found nobody.
+ */
+function isEnded(status: Booking['status']): boolean {
+  return (
+    status === 'CANCELLED_BY_CUSTOMER' ||
+    status === 'CANCELLED_BY_DRIVER' ||
+    status === 'CANCELLED_BY_ADMIN' ||
+    status === 'EXPIRED' ||
+    status === 'COMPLETED' ||
+    status === 'NO_DRIVER_FOUND'
+  );
+}
+
+/** The 409 the customer app turns into "get a new price" — see `FareSheet`'s `requote`. */
+function quoteSpent(): AppError {
+  return new AppError({
+    statusCode: 409,
+    code: 'QUOTE_EXPIRED',
+    message: 'That price has expired. Here is an up-to-date one.',
+    isExpected: true,
+  });
+}
+
 function settled(booking: Booking): CreatedBooking {
   return { booking, clientToken: null, publicKey: null, amountPaise: null };
 }

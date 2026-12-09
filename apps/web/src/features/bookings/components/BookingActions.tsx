@@ -143,7 +143,7 @@ function EndTripDialog({
           {settlement}
         </p>
         <label className="text-xs font-medium text-text-muted" htmlFor="end-trip-reason">
-          Reason — kept on the trip's history
+          Reason — kept on the trip history
         </label>
         <Input
           id="end-trip-reason"

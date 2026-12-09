@@ -7,7 +7,8 @@ import type { NotificationsContract } from '../../../notifications/notifications
 import { isCaptured, type PaymentsContract } from '../../../payments/payments.public.js';
 import type { DriverStatsContract } from '../../../identity/identity.public.js';
 import type { WalletPublicContract } from '../../../wallet/wallet.public.js';
-import type { Booking } from '../../domain/booking.entity.js';
+import type { Actor, Booking } from '../../domain/booking.entity.js';
+import { BookingNotFoundError, InvalidTransitionError } from '../../domain/booking.errors.js';
 import type { BookingRepositoryPort } from '../../domain/bookingRepository.port.js';
 import type { ChargeRepositoryPort } from '../../domain/chargeRepository.port.js';
 import type { ExtensionRepositoryPort } from '../../domain/extensionRepository.port.js';
@@ -81,7 +82,67 @@ export class CompleteTripUseCase {
 
   async execute(input: CompleteTripInput): Promise<CompletedTrip> {
     const booking = await loadForDriver(this.repo, input.bookingId, input.driverId);
+    return this.complete(booking, input, { type: 'DRIVER', id: input.driverId }, undefined);
+  }
 
+  /**
+   * THE OFFICE ENDS A TRIP THE DRIVER CANNOT — a dead app, a flat battery, a broken phone.
+   *
+   * Without this a trip whose driver went dark stays STARTED for ever: only the driver could
+   * complete it, and the one admin exit (cancelling) charges nobody and pays the driver nothing.
+   *
+   * IT RUNS THE SAME COMPLETION, not a lighter copy: waiting charge, extra days, the driver's
+   * earning, the ledger, stats and the customer's notification all come from `complete` below, so
+   * the two paths cannot drift on money. Only what the driver would have TOLD us is decided here,
+   * and it is decided without asking anyone:
+   *
+   *   - UPI → settled ONLINE. The fare must already be captured (the same gate the driver faces),
+   *     and anything still owed — waiting, an extra day — is charged through the gateway.
+   *   - CASH or PREPAID → CASH. The driver is assumed to have collected what was owed at the door,
+   *     which books the usual negative `CASH_COLLECTED` row against them. If that assumption is
+   *     wrong, reconciliation finds the gap — the same stance `expectedCashPaise` takes.
+   *
+   * A REASON IS MANDATORY and rides on the event, so the history says the office did this and why.
+   */
+  async executeForAdmin(input: {
+    bookingId: string;
+    adminId: string;
+    reason: string | undefined;
+  }): Promise<CompletedTrip> {
+    const reason = input.reason?.trim() ?? '';
+    if (reason === '') throw AppError.badRequest('A reason is required to end a trip for a driver.');
+
+    const booking = await this.repo.findById(input.bookingId);
+    if (booking === null) throw new BookingNotFoundError(input.bookingId);
+
+    // Only a trip under way. Anything else is refused with the same error the driver would get.
+    if (booking.status !== 'STARTED') {
+      throw new InvalidTransitionError(booking.reference, booking.status, 'COMPLETED');
+    }
+    if (booking.driverId === null) {
+      throw AppError.conflict('This trip has no driver to end it for.');
+    }
+
+    return this.complete(
+      booking,
+      {
+        bookingId: booking.id,
+        driverId: booking.driverId,
+        extrasCollection: booking.paymentMode === 'UPI' ? 'ONLINE' : 'CASH',
+        idempotencyKey: `admin-complete-${booking.id}`,
+      },
+      { type: 'ADMIN', id: input.adminId },
+      reason,
+    );
+  }
+
+  /** The completion itself. `adminReason` is set only when the office is acting for the driver. */
+  private async complete(
+    booking: Booking,
+    input: CompleteTripInput,
+    actor: Actor,
+    adminReason: string | undefined,
+  ): Promise<CompletedTrip> {
     if (booking.paymentMode === null) {
       throw AppError.conflict(
         'The customer has not chosen how to pay yet. Ask them to select a payment method in their app before you can end the trip.',
@@ -191,8 +252,10 @@ export class CompleteTripUseCase {
       bookingId: booking.id,
       from: 'STARTED',
       to: 'COMPLETED',
-      actor: { type: 'DRIVER', id: input.driverId },
+      actor,
       metadata: {
+        // Says on the event log that the office closed this one, and why.
+        ...(adminReason === undefined ? {} : { endedByAdmin: true, reason: adminReason }),
         ...(input.actualDistanceM === undefined ? {} : { actualDistanceM: input.actualDistanceM }),
         waitedMinutes: waiting.waitedMinutes,
         ...(owedPaise > 0 ? { extrasCollection: collection, extrasOwedPaise: owedPaise } : {}),
@@ -457,6 +520,20 @@ export class CompleteTripUseCase {
         message: 'Your trip is complete. Thank you for riding with DriverZone.',
       },
     );
+
+    // The driver is told too when the office closed it — their app may be the reason it was needed,
+    // and the earning that just landed in their wallet should not be a surprise.
+    if (adminReason !== undefined) {
+      await this.notifications.sendBookingUpdate(
+        { role: 'DRIVER', id: input.driverId },
+        {
+          bookingId: booking.id,
+          reference: booking.reference,
+          status: 'COMPLETED',
+          message: 'This trip was ended by the office, and your earning has been recorded.',
+        },
+      );
+    }
 
     return {
       booking: completed,

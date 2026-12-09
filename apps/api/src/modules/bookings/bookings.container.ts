@@ -8,6 +8,8 @@ import type { PaymentsContract } from '../payments/payments.public.js';
 import type { QuoteConsumptionContract } from '../quotes/quotes.public.js';
 import type { SettingsReadContract } from '../settings/settings.public.js';
 import type { IdentityPublicContract } from '../identity/identity.public.js';
+import { CancellationAlertService } from './application/cancellationAlertService.js';
+import { WaAgentCancellationAlerts } from './infrastructure/cancellationAlerts.waagent.js';
 import { liveAssignmentCutoff, REASSIGNABLE_STATUSES } from './domain/booking.entity.js';
 import type {
   BookingAccountContract,
@@ -149,6 +151,39 @@ export function buildBookingsContainer(deps: BookingsDependencies): BookingsCont
   );
   const failPayment = new FailBookingPaymentUseCase(repo, deps.notifications);
 
+  // The office's WhatsApp alert for a cancellation. Built only when the gateway, a recipient and at
+  // least one template are all configured; otherwise the use cases get `undefined` and skip it.
+  const cancellationAlerts =
+    env.WA_AGENT_API_KEY !== undefined &&
+    env.WA_AGENT_PHONE_NUMBER_ID !== undefined &&
+    env.WA_AGENT_CANCEL_ALERT_PHONE !== undefined &&
+    (env.WA_AGENT_CUSTOMER_CANCELLED_TEMPLATE !== undefined ||
+      env.WA_AGENT_DRIVER_CANCELLED_TEMPLATE !== undefined)
+      ? new CancellationAlertService(
+          deps.identity,
+          new WaAgentCancellationAlerts({
+            apiUrl: env.WA_AGENT_API_URL,
+            apiKey: env.WA_AGENT_API_KEY,
+            phoneNumberId: env.WA_AGENT_PHONE_NUMBER_ID,
+            recipient: env.WA_AGENT_CANCEL_ALERT_PHONE,
+            customerCancelled:
+              env.WA_AGENT_CUSTOMER_CANCELLED_TEMPLATE === undefined
+                ? undefined
+                : {
+                    name: env.WA_AGENT_CUSTOMER_CANCELLED_TEMPLATE,
+                    languageCode: env.WA_AGENT_CUSTOMER_CANCELLED_TEMPLATE_LANGUAGE,
+                  },
+            driverCancelled:
+              env.WA_AGENT_DRIVER_CANCELLED_TEMPLATE === undefined
+                ? undefined
+                : {
+                    name: env.WA_AGENT_DRIVER_CANCELLED_TEMPLATE,
+                    languageCode: env.WA_AGENT_DRIVER_CANCELLED_TEMPLATE_LANGUAGE,
+                  },
+          }),
+        )
+      : undefined;
+
   const cancelByCustomer = new CancelBookingByCustomerUseCase(
     repo,
     charges,
@@ -156,6 +191,7 @@ export function buildBookingsContainer(deps: BookingsDependencies): BookingsCont
     deps.payments,
     deps.wallet,
     deps.notifications,
+    cancellationAlerts,
   );
   const cancelByDriver = new CancelBookingByDriverUseCase(
     repo,
@@ -163,6 +199,7 @@ export function buildBookingsContainer(deps: BookingsDependencies): BookingsCont
     deps.settings,
     deps.ledger,
     deps.notifications,
+    cancellationAlerts,
   );
 
   /*
@@ -479,6 +516,7 @@ export function buildBookingsContainer(deps: BookingsDependencies): BookingsCont
         ),
         events: controllers.makeListEventsController(repo),
         forceArrive: controllers.makeForceArriveController(forceArrive),
+        complete: controllers.makeCompleteTripByAdminController(complete, charges),
         cancel: controllers.makeCancelByAdminController(cancelByAdmin),
       }),
   };

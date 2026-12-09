@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Ban, UserCog } from 'lucide-react';
+import { Ban, CheckCircle2, UserCog } from 'lucide-react';
 import { Badge, Button, Dialog, Input } from '@driverzone/design-system';
 import type { BookingDto } from '@driverzone/contracts';
 import { DRIVER_PICKER_DEBOUNCE_MS } from '@/lib/hooks/timing';
@@ -11,6 +11,7 @@ import {
   useAssignDriver,
   useAssignableDrivers,
   useCancelBooking,
+  useCompleteBooking,
 } from '../hooks/useBookings';
 import { groupOf } from '../lib/status';
 import {
@@ -30,6 +31,7 @@ import {
 export function BookingActions({ booking }: { booking: BookingDto }) {
   const [cancelling, setCancelling] = useState(false);
   const [transferring, setTransferring] = useState(false);
+  const [ending, setEnding] = useState(false);
 
   if (FINISHED_GROUPS.has(groupOf(booking.status))) return null;
 
@@ -50,6 +52,21 @@ export function BookingActions({ booking }: { booking: BookingDto }) {
         </Button>
       )}
 
+      {/*
+        END TRIP IS OFFERED ONLY ON A STARTED TRIP WITH A DRIVER — it is the way out when the
+        driver's app is dead mid-trip, and the one thing cancelling cannot do: it pays the driver.
+      */}
+      {booking.status === 'STARTED' && booking.driver !== null && (
+        <Button
+          size="sm"
+          variant="primary"
+          icon={<CheckCircle2 aria-hidden className="size-3.5" />}
+          onClick={() => setEnding(true)}
+        >
+          End trip for driver
+        </Button>
+      )}
+
       <Button
         size="sm"
         icon={<Ban aria-hidden className="size-3.5" />}
@@ -58,6 +75,7 @@ export function BookingActions({ booking }: { booking: BookingDto }) {
         Cancel booking
       </Button>
 
+      <EndTripDialog booking={booking} open={ending} onOpenChange={setEnding} />
       <CancelDialog booking={booking} open={cancelling} onOpenChange={setCancelling} />
       <TransferDialog booking={booking} open={transferring} onOpenChange={setTransferring} />
     </div>
@@ -66,6 +84,78 @@ export function BookingActions({ booking }: { booking: BookingDto }) {
 
 /** Groups where the trip is over. Nothing ops does here applies any more. */
 const FINISHED_GROUPS = new Set<ReturnType<typeof groupOf>>(['COMPLETED', 'CANCELLED', 'EXPIRED']);
+
+function EndTripDialog({
+  booking,
+  open,
+  onOpenChange,
+}: {
+  booking: BookingDto;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const [reason, setReason] = useState('');
+  const complete = useCompleteBooking();
+
+  const submit = () => {
+    complete.mutate(
+      { id: booking.id, reason: reason.trim() },
+      {
+        onSuccess: () => {
+          onOpenChange(false);
+          setReason('');
+        },
+      },
+    );
+  };
+
+  // How the money is treated, stated before the admin commits — never end a trip on a guess.
+  const settlement =
+    booking.payment_mode === 'UPI'
+      ? 'The fare must already be paid online; anything extra (waiting, extra days) is charged through Razorpay.'
+      : 'Cash is treated as collected by the driver, and recorded against them as usual.';
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={`End ${booking.reference} for the driver`}
+      description="Use this when the driver cannot end the trip themselves — a dead app or phone."
+      footer={
+        <div className="flex justify-end gap-2">
+          <Button size="sm" onClick={() => onOpenChange(false)}>
+            Keep trip running
+          </Button>
+          <Button
+            size="sm"
+            variant="primary"
+            onClick={submit}
+            disabled={reason.trim().length === 0 || complete.isPending}
+          >
+            {complete.isPending ? 'Ending…' : 'End trip'}
+          </Button>
+        </div>
+      }
+    >
+      <div className="flex flex-col gap-2 px-4 py-3">
+        <p className="text-xs text-text-muted">
+          The driver is paid their earning and the customer is told the trip is complete.{' '}
+          {settlement}
+        </p>
+        <label className="text-xs font-medium text-text-muted" htmlFor="end-trip-reason">
+          Reason — kept on the trip's history
+        </label>
+        <Input
+          id="end-trip-reason"
+          value={reason}
+          maxLength={500}
+          placeholder="Driver's phone died; customer confirmed drop-off"
+          onChange={(event) => setReason(event.target.value)}
+        />
+      </div>
+    </Dialog>
+  );
+}
 
 function CancelDialog({
   booking,

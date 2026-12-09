@@ -257,6 +257,18 @@ const schema = z.object({
   WA_AGENT_DRIVER_APPROVED_TEMPLATE_LANGUAGE: z.string().min(1).default('en'),
   WA_AGENT_DRIVER_APPROVED_TEMPLATE_NAME_VARIABLE: z.string().min(1).optional(),
 
+  /**
+   * Cancellation alerts to the OFFICE — one when a customer cancels, one when a driver does. Both
+   * approved templates are `en_US` and take eight positional body variables (`body.1`…`body.8`,
+   * wired in `cancellationAlerts.waagent.ts`). Nothing is sent unless a recipient AND the matching
+   * template are set. The recipient is E.164 with the plus, e.g. `+919876543210`.
+   */
+  WA_AGENT_CANCEL_ALERT_PHONE: z.string().min(1).optional(),
+  WA_AGENT_CUSTOMER_CANCELLED_TEMPLATE: z.string().min(1).optional(),
+  WA_AGENT_CUSTOMER_CANCELLED_TEMPLATE_LANGUAGE: z.string().min(1).default('en_US'),
+  WA_AGENT_DRIVER_CANCELLED_TEMPLATE: z.string().min(1).optional(),
+  WA_AGENT_DRIVER_CANCELLED_TEMPLATE_LANGUAGE: z.string().min(1).default('en_US'),
+
   SM_API_URL: z.string().url().default('https://api.startmessaging.com'),
   SM_API_KEY: z.string().min(1).optional(),
   SM_TEMPLATE_ID: z.string().min(1).optional(),

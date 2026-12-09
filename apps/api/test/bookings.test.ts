@@ -2438,6 +2438,59 @@ describe('CompleteTripUseCase — payment gates', () => {
     const cashCollected = ledger.entries().find((e) => e.entryType === 'CASH_COLLECTED');
     expect(cashCollected).toBeDefined();
   });
+
+  describe('ended by the office for a driver who cannot', () => {
+    it('completes a CASH trip, pays the driver and books the cash against them', async () => {
+      const { useCase, ledger } = build(
+        liveStarted({ paymentMode: 'CASH', paymentStatus: 'CASH', paymentId: null }),
+      );
+
+      const result = await useCase.executeForAdmin({
+        bookingId: 'bkg_1',
+        adminId: 'adm_1',
+        reason: "Driver's phone died",
+      });
+
+      expect(result.booking.status).toBe('COMPLETED');
+      const entries = ledger.entries();
+      expect(entries.find((e) => e.entryType === 'TRIP_EARNING')?.driverId).toBe('drv_1');
+      // CASH is assumed collected — the driver holds the company's money, so a negative row.
+      const cash = entries.find((e) => e.entryType === 'CASH_COLLECTED');
+      expect(cash).toBeDefined();
+      expect(cash!.amountPaise).toBeLessThan(0);
+    });
+
+    it('refuses without a reason', async () => {
+      const { useCase } = build(
+        liveStarted({ paymentMode: 'CASH', paymentStatus: 'CASH', paymentId: null }),
+      );
+
+      await expect(
+        useCase.executeForAdmin({ bookingId: 'bkg_1', adminId: 'adm_1', reason: '   ' }),
+      ).rejects.toThrow('A reason is required');
+    });
+
+    it('refuses a trip that has not started', async () => {
+      const { useCase } = build(
+        booking({ status: 'ARRIVED', paymentMode: 'CASH', paymentStatus: 'CASH', paymentId: null }),
+      );
+
+      await expect(
+        useCase.executeForAdmin({ bookingId: 'bkg_1', adminId: 'adm_1', reason: 'Phone died' }),
+      ).rejects.toThrow();
+    });
+
+    it('still waits for a UPI fare to be captured — the same gate the driver faces', async () => {
+      const { useCase } = build(
+        liveStarted({ paymentMode: 'UPI', paymentStatus: 'AWAITING_PAYMENT' }),
+        [],
+      );
+
+      await expect(
+        useCase.executeForAdmin({ bookingId: 'bkg_1', adminId: 'adm_1', reason: 'Phone died' }),
+      ).rejects.toThrow("Waiting for the customer's online payment to go through.");
+    });
+  });
 });
 
 describe('ConfirmLatePaymentUseCase', () => {

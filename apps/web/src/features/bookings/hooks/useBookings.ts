@@ -104,6 +104,20 @@ export function useCancelBooking() {
   });
 }
 
+/**
+ * End a started trip as an admin, for a driver who cannot. Pays the driver.
+ *
+ * Invalidates the whole `bookings` subtree for the same reason the cancel above does. The driver's
+ * wallet changes too, but the bookings screens are the only ones that can be open on this action.
+ */
+export function useCompleteBooking() {
+  return useApiMutation<{ id: string; reason: string }, unknown>({
+    call: (token, { id, reason }) => bookingsApi.complete(token, id, reason),
+    invalidates: [keys.bookings.all()],
+    successMessage: 'Trip ended. The driver has been paid.',
+  });
+}
+
 /** Hand a booking to a different driver. Same invalidation reasoning as the cancel above. */
 export function useAssignDriver() {
   return useApiMutation<{ id: string; driverId: string; reason?: string }, unknown>({

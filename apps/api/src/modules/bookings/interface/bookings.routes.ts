@@ -56,6 +56,8 @@ export interface AdminControllers {
   get: RequestHandler;
   events: RequestHandler;
   forceArrive: RequestHandler;
+  /** `POST /admin/bookings/:id/complete` — end a started trip for a driver who cannot. */
+  complete: RequestHandler;
   cancel: RequestHandler;
 }
 
@@ -140,6 +142,8 @@ export function buildAdminRouter(handlers: AdminControllers): Router {
   router.get('/:id', handlers.get);
   router.get('/:id/events', handlers.events);
   router.post('/:id/force-arrive', handlers.forceArrive);
+  // Ending a started trip for a driver whose app is dead. Pays the driver — unlike cancel.
+  router.post('/:id/complete', handlers.complete);
   /*
    * Ops killing a trip. Charges nobody — see `CancelBookingByAdminUseCase` — which is why it does
    * not share a handler with the customer's cancel despite taking the identical body.

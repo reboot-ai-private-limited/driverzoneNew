@@ -167,6 +167,9 @@ export const reportPinSchema = z
 
 export const forceArriveSchema = z.object({ reason: z.string().min(1).max(500) }).strict();
 
+/** `POST /admin/bookings/:id/complete` — the office ends a trip for a driver. A reason, nothing else. */
+export const adminCompleteTripSchema = z.object({ reason: z.string().trim().min(1).max(500) }).strict();
+
 export const bookingIdParamSchema = z.object({ id: z.string().min(1) });
 
 /**

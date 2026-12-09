@@ -9,6 +9,7 @@ import type { LedgerWriteContract } from '../../../ledger/ledger.public.js';
 import type { NotificationsContract } from '../../../notifications/notifications.public.js';
 import type { PaymentsContract } from '../../../payments/payments.public.js';
 import type { WalletPublicContract } from '../../../wallet/wallet.public.js';
+import type { CancellationAlertService } from '../cancellationAlertService.js';
 import type { Booking } from '../../domain/booking.entity.js';
 import type { BookingRepositoryPort } from '../../domain/bookingRepository.port.js';
 import type { ChargeRepositoryPort } from '../../domain/chargeRepository.port.js';
@@ -65,6 +66,8 @@ export class CancelBookingByCustomerUseCase {
     /** Where an uncollected fee becomes the debt the customer's next trip carries. */
     private readonly wallet: WalletPublicContract,
     private readonly notifications: NotificationsContract,
+    /** Tells the office over WhatsApp. Optional: unset when the templates are not configured. */
+    private readonly alerts?: CancellationAlertService,
   ) {}
 
   async execute(input: CancelInput): Promise<CancelResult> {
@@ -176,6 +179,9 @@ export class CancelBookingByCustomerUseCase {
       );
     }
 
+    // Not awaited: the cancellation is done and the customer's answer must not wait on WhatsApp.
+    void this.alerts?.customerCancelled(booking);
+
     return { booking: cancelled, feePaise, refundedPaise };
   }
 
@@ -257,6 +263,8 @@ export class CancelBookingByDriverUseCase {
     private readonly settings: SettingsReadContract,
     private readonly ledger: LedgerWriteContract,
     private readonly notifications: NotificationsContract,
+    /** Tells the office over WhatsApp. Optional: unset when the templates are not configured. */
+    private readonly alerts?: CancellationAlertService,
   ) {}
 
   async execute(input: CancelInput): Promise<CancelResult> {
@@ -318,6 +326,9 @@ export class CancelBookingByDriverUseCase {
         message: 'Your driver had to cancel. We are sorry — please book again and we will find you another.',
       },
     );
+
+    // Not awaited: the cancellation is done and the driver's answer must not wait on WhatsApp.
+    void this.alerts?.driverCancelled(booking);
 
     return { booking: cancelled, feePaise: penaltyPaise, refundedPaise: 0 };
   }

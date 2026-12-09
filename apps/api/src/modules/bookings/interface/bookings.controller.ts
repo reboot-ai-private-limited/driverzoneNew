@@ -76,6 +76,7 @@ import {
   paymentOverrideSchema,
   encodeHistoryCursor,
   forceArriveSchema,
+  adminCompleteTripSchema,
   reportPinSchema,
   selectPaymentMethodSchema,
   startTripSchema,
@@ -1147,6 +1148,40 @@ export function makeReportPinController(useCase: ReportPickupPinUseCase): Reques
       res,
       { distance_metres: result.distanceMetres },
       'Reported. Our team will sort this out — please stay where you are.',
+    );
+  });
+}
+
+/**
+ * `POST /admin/bookings/:id/complete` — the office ends a trip whose driver cannot.
+ *
+ * Same response shape as the driver's completion, so the panel renders one result whoever ended it.
+ */
+export function makeCompleteTripByAdminController(
+  useCase: CompleteTripUseCase,
+  charges: ChargeRepositoryPort,
+): RequestHandler {
+  return asyncHandler(async (req, res) => {
+    const { id } = bookingIdParamSchema.parse(req.params);
+    const body = adminCompleteTripSchema.parse(req.body);
+
+    const result = await useCase.executeForAdmin({
+      bookingId: id,
+      adminId: principalOf(req),
+      reason: body.reason,
+    });
+
+    const adjustments = await charges.listAdjustments(id);
+
+    sendSuccess(
+      req,
+      res,
+      {
+        booking: toBookingDto({ booking: result.booking, adjustments }),
+        waiting_charge: toMoney(result.waitingChargePaise),
+        total: toMoney(result.totalPaise),
+      },
+      'Trip ended for the driver',
     );
   });
 }

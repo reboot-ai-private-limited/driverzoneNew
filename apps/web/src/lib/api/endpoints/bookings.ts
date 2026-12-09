@@ -118,6 +118,19 @@ export const bookingsApi = {
     ),
 
   /**
+   * `POST /admin/bookings/:id/complete` — ops ending a STARTED trip for a driver who cannot.
+   *
+   * PAYS THE DRIVER, unlike `cancel`. A cash trip is treated as collected; a UPI trip must already
+   * be paid and anything extra is charged online. The reason is mandatory and goes on the trip's
+   * history.
+   */
+  complete: (token: string, id: string, reason: string) =>
+    request<{ booking: BookingDto; waiting_charge: Money; total: Money }>(
+      `/admin/bookings/${id}/complete`,
+      { token, method: 'POST', body: { reason } },
+    ),
+
+  /**
    * `GET /admin/bookings/assignable-drivers` — the manual-assignment picker.
    *
    * `is_on_duty` IS A WARNING, NOT A FILTER. An admin assigning an off-duty driver has almost

@@ -15,8 +15,8 @@ const alert: CancellationAlert = {
 };
 
 describe('cancellation alert variables', () => {
-  it('maps the eight template slots in the approved order', () => {
-    const v = variablesFor(alert);
+  it('driver template: driver details first, then customer', () => {
+    const v = variablesFor(alert, 'driver');
     expect(v['body.1']).toBe('DZ-1001');
     expect(v['body.2']).toMatch(/09 Dec 2026/);
     expect(v['body.3']).toBe('Siliguri Junction');
@@ -27,15 +27,24 @@ describe('cancellation alert variables', () => {
     expect(v['body.8']).toBe('+919000000002');
   });
 
+  it('customer template: customer details first, then driver', () => {
+    const v = variablesFor(alert, 'customer');
+    expect(v['body.5']).toBe('Asha');
+    expect(v['body.6']).toBe('+919000000002');
+    expect(v['body.7']).toBe('Ravi');
+    expect(v['body.8']).toBe('+919000000001');
+  });
+
   it('formats the time in IST', () => {
     // 05:00 UTC is 10:30 in India.
     expect(variablesFor(alert)['body.2']).toMatch(/10:30/);
   });
 
   it('never sends an empty variable when the driver was not assigned', () => {
-    const v = variablesFor({ ...alert, driver: null });
+    const v = variablesFor({ ...alert, driver: null }, 'driver');
     expect(v['body.5']).toBe('Not assigned yet');
     expect(v['body.6']).toBe('-');
+    expect(variablesFor({ ...alert, driver: null }, 'customer')['body.7']).toBe('Not assigned yet');
     for (const value of Object.values(v)) expect(value).not.toBe('');
   });
 

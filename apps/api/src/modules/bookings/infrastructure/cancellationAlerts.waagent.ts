@@ -10,9 +10,13 @@ import type { CancellationAlert, CancellationAlertsPort } from '../domain/cancel
  * and never delivered, so the mapping below is exactly the template's own numbering:
  *
  *   customer_booking_cancelled   1 booking id · 2 date & time · 3 pickup · 4 drop
- *                                5 driver name · 6 driver mobile · 7 customer name · 8 customer mobile
+ *                                5 CUSTOMER name · 6 CUSTOMER mobile · 7 driver name · 8 driver mobile
  *   driver_booking_cancelled     1 booking id · 2 date & time · 3 pickup · 4 drop
- *                                5 driver name · 6 driver mobile · 7 customer name · 8 customer mobile
+ *                                5 DRIVER name · 6 DRIVER mobile · 7 customer name · 8 customer mobile
+ *
+ * THE TWO TEMPLATES LIST THE PARTIES IN OPPOSITE ORDER (the customer one prints "Customer Details"
+ * first, the driver one "Driver Details" first), so each needs its own mapping. Sending one order to
+ * both put the driver's name under "Customer Details" on the customer-cancelled message.
  *
  * A template left unconfigured is skipped, so one alert can go live before the other.
  */
@@ -61,16 +65,31 @@ export function formatWhen(at: Date): string {
   });
 }
 
-export function variablesFor(alert: CancellationAlert): Record<string, string> {
+export type CancellationKind = 'customer' | 'driver';
+
+export function variablesFor(
+  alert: CancellationAlert,
+  kind: CancellationKind = 'driver',
+): Record<string, string> {
+  const driverName = alert.driver === null ? NOT_ASSIGNED : clean(alert.driver.name);
+  const driverPhone = alert.driver === null ? MISSING : clean(alert.driver.phone);
+  const customerName = clean(alert.customer.name);
+  const customerPhone = clean(alert.customer.phone);
+
+  const parties =
+    kind === 'customer'
+      ? [customerName, customerPhone, driverName, driverPhone]
+      : [driverName, driverPhone, customerName, customerPhone];
+
   return {
     'body.1': clean(alert.reference),
     'body.2': clean(formatWhen(alert.scheduledAt)),
     'body.3': clean(alert.pickupAddress),
     'body.4': clean(alert.dropAddress),
-    'body.5': alert.driver === null ? NOT_ASSIGNED : clean(alert.driver.name),
-    'body.6': alert.driver === null ? MISSING : clean(alert.driver.phone),
-    'body.7': clean(alert.customer.name),
-    'body.8': clean(alert.customer.phone),
+    'body.5': parties[0]!,
+    'body.6': parties[1]!,
+    'body.7': parties[2]!,
+    'body.8': parties[3]!,
   };
 }
 
@@ -81,15 +100,16 @@ export class WaAgentCancellationAlerts implements CancellationAlertsPort {
   ) {}
 
   customerCancelled(alert: CancellationAlert): Promise<void> {
-    return this.send('customer_cancelled', this.config.customerCancelled, alert);
+    return this.send('customer_cancelled', 'customer', this.config.customerCancelled, alert);
   }
 
   driverCancelled(alert: CancellationAlert): Promise<void> {
-    return this.send('driver_cancelled', this.config.driverCancelled, alert);
+    return this.send('driver_cancelled', 'driver', this.config.driverCancelled, alert);
   }
 
   private async send(
     kind: string,
+    order: CancellationKind,
     template: CancellationTemplate | undefined,
     alert: CancellationAlert,
   ): Promise<void> {
@@ -103,7 +123,7 @@ export class WaAgentCancellationAlerts implements CancellationAlertsPort {
       template: {
         name: template.name,
         language: { code: template.languageCode },
-        variables: variablesFor(alert),
+        variables: variablesFor(alert, order),
       },
     };
 

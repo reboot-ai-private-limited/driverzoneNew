@@ -179,6 +179,25 @@ services:
       REDIS_URL: redis://redis:6379
     restart: 'no'
 
+  # Adds the launch FAQs (customer / driver / both apps). Only ADDS — skips any question already
+  # present, never edits or deletes. Add --dry-run to preview:
+  #
+  #   docker compose -f docker-compose.prod.yml run --rm seed-faqs
+  #   docker compose -f docker-compose.prod.yml run --rm seed-faqs node dist/scripts/seedFaqs.js --dry-run
+  seed-faqs:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    profiles: ['seed-faqs']
+    command: ['node', 'dist/scripts/seedFaqs.js']
+    depends_on:
+      mongo: { condition: service_healthy, required: false }
+    env_file: [apps/api/.env.prod]
+    environment:
+      MONGO_URI: ${MONGO_URI:-mongodb://mongo:27017/driverzone?replicaSet=rs0&directConnection=true}
+      REDIS_URL: redis://redis:6379
+    restart: 'no'
+
   web:
     build:
       context: .

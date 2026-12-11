@@ -24,7 +24,7 @@ const external = Object.keys(pkg.dependencies).filter((d) => !d.startsWith('@dri
 
 await esbuild.build({
   /**
-   * Four entrypoints, four composition roots. `seed.ts` and `bootstrap.ts` are here so a DEPLOYED
+   * Five entrypoints, five composition roots. `seed.ts` and `bootstrap.ts` are here so a DEPLOYED
    * stack can be seeded — the runtime image carries `dist/` and production node_modules, with no `tsx` and no
    * TypeScript to run `src/scripts/seed.ts` with. It lands at `dist/scripts/seed.js` — esbuild
    * mirrors each entrypoint's path below the common ancestor, so it does NOT sit beside
@@ -32,7 +32,7 @@ await esbuild.build({
    * STAGING_UNSAFE is set. `bootstrap.ts` (dist/scripts/bootstrap.js) is its production-safe
    * sibling: one real admin plus the starter zones — the `bootstrap` service.
    */
-  entryPoints: ['src/server.ts', 'src/worker.ts', 'src/scripts/seed.ts', 'src/scripts/bootstrap.ts'],
+  entryPoints: ['src/server.ts', 'src/worker.ts', 'src/scripts/seed.ts', 'src/scripts/bootstrap.ts', 'src/scripts/seedFaqs.ts'],
   bundle: true,
   platform: 'node',
   format: 'esm',

@@ -119,7 +119,7 @@ export function FaqPanel({ disabled = false }: { disabled?: boolean }) {
       }
     >
       <p className="mb-4 text-xs text-text-subtle max-w-3xl">
-        Shown in this order. Each entry's "Shown to" setting decides whether the customer app, the
+        Shown in this order. The &ldquo;Shown to&rdquo; setting on each entry decides whether the customer app, the
         driver app, or both receive it. Unpublished entries stay here and reach neither app — use that to draft, or to pull an
         answer down without losing the text. This is where the charges that are settled in cash
         belong: the app never quotes them, so the amount an admin writes here is the only figure

@@ -1,4 +1,4 @@
-import type { FaqDto, ReplaceFaqItem } from '@driverzone/contracts';
+import type { FaqAudience, FaqDto, ReplaceFaqItem } from '@driverzone/contracts';
 
 /**
  * The FAQ panel's client-side state, kept out of the component so it can be tested without one —
@@ -17,6 +17,7 @@ export interface FaqDraft {
   id?: string | undefined;
   question: string;
   answer: string;
+  audience: FaqAudience;
   isPublished: boolean;
 }
 
@@ -34,6 +35,7 @@ export function toDrafts(faqs: readonly FaqDto[]): FaqDraft[] {
     id: faq.id,
     question: faq.question,
     answer: faq.answer,
+    audience: faq.audience,
     isPublished: faq.is_published,
   }));
 }
@@ -44,7 +46,7 @@ export function toDrafts(faqs: readonly FaqDto[]): FaqDraft[] {
  * is then one deliberate tick.
  */
 export function emptyDraft(): FaqDraft {
-  return { key: nextKey(), question: '', answer: '', isPublished: false };
+  return { key: nextKey(), question: '', answer: '', audience: 'ALL', isPublished: false };
 }
 
 /** Moves one row, clamped. Returns the same array reference when the move is a no-op. */
@@ -65,6 +67,7 @@ export function buildBody(drafts: readonly FaqDraft[]): ReplaceFaqItem[] {
     ...(draft.id === undefined ? {} : { id: draft.id }),
     question: draft.question.trim(),
     answer: draft.answer.trim(),
+    audience: draft.audience,
     is_published: draft.isPublished,
   }));
 }
@@ -111,6 +114,7 @@ export function isDirty(drafts: readonly FaqDraft[], saved: readonly FaqDto[]): 
       draft.id !== original.id ||
       draft.question.trim() !== original.question ||
       draft.answer.trim() !== original.answer ||
+      draft.audience !== original.audience ||
       draft.isPublished !== original.is_published
     );
   });

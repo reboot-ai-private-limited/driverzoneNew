@@ -26,6 +26,7 @@ describe('FAQ Repository Integration', () => {
   const draft = (over: Partial<{ id: string; question: string; answer: string; isPublished: boolean }> = {}) => ({
     question: over.question ?? 'Who pays for the driver’s meals?',
     answer: over.answer ?? 'You do, directly to the driver.',
+    audience: 'ALL' as const,
     isPublished: over.isPublished ?? true,
     ...(over.id === undefined ? {} : { id: over.id }),
   });

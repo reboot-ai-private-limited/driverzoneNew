@@ -38,6 +38,7 @@ export function makeReplaceFaqsController(useCase: ReplaceFaqsUseCase): RequestH
         ...(faq.id === undefined ? {} : { id: faq.id }),
         question: faq.question,
         answer: faq.answer,
+        audience: faq.audience,
         isPublished: faq.is_published,
       })),
       actorFrom(req),
@@ -49,14 +50,15 @@ export function makeReplaceFaqsController(useCase: ReplaceFaqsUseCase): RequestH
 /**
  * The customer and driver read surface — one controller for both routes.
  *
- * It takes no audience at all, unlike the settings equivalent, because there is nothing to filter
- * BY: both apps get the same published list on purpose. An FAQ about who pays for the driver's
- * dinner is a fact about the trip, and the two sides of that trip reading different answers is
- * the argument these FAQs exist to prevent.
+ * The role is fixed per mount (`/customer/faq`, `/driver/faq`), so the apps need no change to get
+ * their own list.
  */
-export function makePublishedFaqsController(useCase: ListPublishedFaqsUseCase): RequestHandler {
+export function makePublishedFaqsController(
+  useCase: ListPublishedFaqsUseCase,
+  role: 'CUSTOMER' | 'DRIVER',
+): RequestHandler {
   return asyncHandler(async (req, res) => {
-    const faqs = await useCase.execute();
+    const faqs = await useCase.execute(role);
     sendSuccess(req, res, { faqs: faqs.map(toFaqDto) }, 'FAQs');
   });
 }

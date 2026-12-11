@@ -21,6 +21,7 @@ const faqItem = z.object({
   id: objectId.optional(),
   question: z.string().trim().min(1, 'A question is required').max(200),
   answer: z.string().trim().min(1, 'An answer is required').max(4000),
+  audience: z.enum(['ALL', 'CUSTOMER', 'DRIVER']).default('ALL'),
   is_published: z.boolean(),
 });
 

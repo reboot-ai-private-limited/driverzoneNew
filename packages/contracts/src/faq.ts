@@ -20,10 +20,18 @@
  * ONE LIST, ONE ORDER, NO CATEGORIES. The apps render it top to bottom exactly as the admin
  * arranged it, so the order is editorial — the question ops is tired of answering goes first.
  */
+export type FaqAudience = 'ALL' | 'CUSTOMER' | 'DRIVER';
+
 export interface FaqDto {
   id: string;
   question: string;
   answer: string;
+  /**
+   * WHO SEES IT. `ALL` is both apps; `CUSTOMER` / `DRIVER` withhold it from the other. The apps
+   * already read from their own role prefix, so the SERVER does the filtering and neither app
+   * needs to know this field exists.
+   */
+  audience: FaqAudience;
   /**
    * Position in the list, ascending, assigned by the SERVER from array position on write. A
    * client never computes it: two admins reordering at once would otherwise each send a set of
@@ -76,6 +84,8 @@ export interface ReplaceFaqItem {
   id?: string | undefined;
   question: string;
   answer: string;
+  /** The API also accepts it omitted (treated as `ALL`), but the admin panel always sends it. */
+  audience: FaqAudience;
   is_published: boolean;
 }
 

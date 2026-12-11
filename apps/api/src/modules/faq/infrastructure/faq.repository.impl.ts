@@ -10,6 +10,7 @@ function toItem(doc: FaqDoc): FaqItem {
     id: String(doc._id),
     question: doc.question,
     answer: doc.answer,
+    audience: doc.audience ?? 'ALL',
     sortOrder: doc.sortOrder,
     isPublished: doc.isPublished,
     updatedAt: doc.updatedAt,
@@ -54,6 +55,7 @@ export function buildReplaceOperations(
     const fields = {
       question: draft.question,
       answer: draft.answer,
+      audience: draft.audience,
       sortOrder: draft.sortOrder,
       isPublished: draft.isPublished,
       updatedBy: adminId,

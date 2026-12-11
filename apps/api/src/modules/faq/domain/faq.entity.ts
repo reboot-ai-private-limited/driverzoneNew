@@ -11,10 +11,14 @@
  * answer, that price belongs in the settings registry instead.
  */
 
+export type FaqAudience = 'ALL' | 'CUSTOMER' | 'DRIVER';
+
 export interface FaqItem {
   id: string;
   question: string;
   answer: string;
+  /** Who may read it. Rows stored before this existed are `ALL`. */
+  audience: FaqAudience;
   /** Ascending, dense from 0, assigned by `orderedForWrite` — never by a client. */
   sortOrder: number;
   isPublished: boolean;
@@ -26,6 +30,7 @@ export interface FaqDraft {
   id?: string | undefined;
   question: string;
   answer: string;
+  audience: FaqAudience;
   isPublished: boolean;
 }
 
@@ -59,4 +64,9 @@ export function orderedForWrite(drafts: readonly FaqDraft[]): OrderedFaqDraft[] 
  */
 export function publishedOnly(faqs: readonly FaqItem[]): FaqItem[] {
   return faqs.filter((faq) => faq.isPublished).sort((a, b) => a.sortOrder - b.sortOrder);
+}
+
+/** Published entries a given app may see: its own audience plus `ALL`, in display order. */
+export function publishedFor(faqs: readonly FaqItem[], role: 'CUSTOMER' | 'DRIVER'): FaqItem[] {
+  return publishedOnly(faqs).filter((faq) => faq.audience === 'ALL' || faq.audience === role);
 }

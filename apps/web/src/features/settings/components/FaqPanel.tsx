@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { ChevronDown, ChevronUp, HelpCircle, Plus, Trash2 } from 'lucide-react';
 import { Button, DataState, FormField, Input, Panel, Skeleton, toast } from '@driverzone/design-system';
+import type { FaqAudience } from '@driverzone/contracts';
 import { toErrorState } from '@/lib/api/toErrorState';
 import { useFaqs } from '../hooks/useFaqs';
 import { useReplaceFaqs } from '../hooks/useFaqMutations';
@@ -118,8 +119,8 @@ export function FaqPanel({ disabled = false }: { disabled?: boolean }) {
       }
     >
       <p className="mb-4 text-xs text-text-subtle max-w-3xl">
-        Shown in the customer app and the driver app, in this order. Both see the same list.
-        Unpublished entries stay here and reach neither app — use that to draft, or to pull an
+        Shown in this order. Each entry's "Shown to" setting decides whether the customer app, the
+        driver app, or both receive it. Unpublished entries stay here and reach neither app — use that to draft, or to pull an
         answer down without losing the text. This is where the charges that are settled in cash
         belong: the app never quotes them, so the amount an admin writes here is the only figure
         anyone has.
@@ -256,6 +257,20 @@ function FaqRow({ draft, index, total, error, disabled, onChange, onMove, onRemo
         </FormField>
 
         <label className="flex items-center gap-2 text-sm text-text">
+          Shown to
+          <select
+            value={draft.audience}
+            onChange={(event) => onChange({ audience: event.target.value as FaqAudience })}
+            disabled={disabled}
+            className="p-1.5 rounded-md bg-surface text-text text-sm border border-border-strong"
+          >
+            <option value="ALL">Customers and drivers</option>
+            <option value="CUSTOMER">Customers only</option>
+            <option value="DRIVER">Drivers only</option>
+          </select>
+        </label>
+
+        <label className="flex items-center gap-2 text-sm text-text">
           <input
             type="checkbox"
             checked={draft.isPublished}
@@ -265,7 +280,7 @@ function FaqRow({ draft, index, total, error, disabled, onChange, onMove, onRemo
           />
           Published
           <span className="text-xs text-text-subtle">
-            {draft.isPublished ? '— visible in both apps' : '— draft, not shown to anyone'}
+            {draft.isPublished ? '— live for the audience above' : '— draft, not shown to anyone'}
           </span>
         </label>
       </div>

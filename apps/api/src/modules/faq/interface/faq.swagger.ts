@@ -16,6 +16,7 @@ const faqDtoSchema = z.object({
     example:
       'You do, directly to the driver, and it is not part of the fare shown in the app. Allow ₹200 per day.',
   }),
+  audience: z.enum(['ALL', 'CUSTOMER', 'DRIVER']),
   sort_order: z.number().int().openapi({ description: 'Ascending, dense from 0. Assigned by the server.' }),
   is_published: z.boolean(),
   updated_at: z.string(),

@@ -43,6 +43,7 @@ export function buildFaqContainer(): FaqContainer {
         list: makeListFaqsController(list),
         replace: makeReplaceFaqsController(replace),
       }),
-    buildAudienceRouter: (role) => buildAudienceRouter(role, makePublishedFaqsController(published)),
+    buildAudienceRouter: (role) =>
+      buildAudienceRouter(role, makePublishedFaqsController(published, role)),
   };
 }

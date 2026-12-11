@@ -11,6 +11,7 @@ function faq(over: Partial<FaqDto> & Pick<FaqDto, 'id'>): FaqDto {
   return {
     question: `Q${over.id}`,
     answer: `A${over.id}`,
+    audience: 'ALL',
     sort_order: 0,
     is_published: true,
     updated_at: '2026-09-01T00:00:00.000Z',
@@ -129,6 +130,7 @@ describe('isDirty', () => {
   it('is true when only the published flag changes', () => {
     const drafts = toDrafts(saved);
     expect(isDirty([{ ...drafts[0]!, isPublished: false }, drafts[1]!], saved)).toBe(true);
+    expect(isDirty([{ ...drafts[0]!, audience: 'DRIVER' }, drafts[1]!], saved)).toBe(true);
   });
 
   it('is true when a row is added or removed', () => {

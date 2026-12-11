@@ -17,6 +17,7 @@ export interface FaqDoc {
   _id: mongoose.Types.ObjectId;
   question: string;
   answer: string;
+  audience?: 'ALL' | 'CUSTOMER' | 'DRIVER';
   sortOrder: number;
   isPublished: boolean;
   updatedBy?: mongoose.Types.ObjectId | null;
@@ -28,6 +29,8 @@ const faqSchema = new Schema<FaqDoc>(
   {
     question: { type: String, required: true, trim: true },
     answer: { type: String, required: true, trim: true },
+    /* Existing rows have no value; reads treat a missing one as `ALL`. */
+    audience: { type: String, enum: ['ALL', 'CUSTOMER', 'DRIVER'], default: 'ALL' },
     sortOrder: { type: Number, required: true },
     /*
      * Drafts are the DEFAULT. A row created by anything other than the admin panel — a script, a

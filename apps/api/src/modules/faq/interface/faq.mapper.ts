@@ -10,6 +10,7 @@ export function toFaqDto(faq: FaqItem): FaqDto {
     id: faq.id,
     question: faq.question,
     answer: faq.answer,
+    audience: faq.audience,
     sort_order: faq.sortOrder,
     is_published: faq.isPublished,
     updated_at: faq.updatedAt.toISOString(),

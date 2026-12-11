@@ -31,6 +31,7 @@ function fakeRepo(seed: Array<Partial<FaqItem> & { id: string }> = []) {
         id: row.id,
         question: row.question ?? `Q${row.id}`,
         answer: row.answer ?? `A${row.id}`,
+        audience: row.audience ?? 'ALL',
         sortOrder: row.sortOrder ?? 0,
         isPublished: row.isPublished ?? true,
         updatedAt: row.updatedAt ?? new Date('2026-09-01'),
@@ -53,6 +54,7 @@ function fakeRepo(seed: Array<Partial<FaqItem> & { id: string }> = []) {
           id,
           question: draft.question,
           answer: draft.answer,
+          audience: draft.audience,
           sortOrder: draft.sortOrder,
           isPublished: draft.isPublished,
           updatedAt: new Date('2026-09-10'),
@@ -75,9 +77,9 @@ const actor = { adminId: '507f1f77bcf86cd799439011', ip: '10.0.0.1' };
 describe('faq ordering', () => {
   it('numbers the list from its array position, ignoring anything the client sent', () => {
     const ordered = orderedForWrite([
-      { question: 'b', answer: 'B', isPublished: true },
-      { question: 'a', answer: 'A', isPublished: true },
-      { question: 'c', answer: 'C', isPublished: false },
+      { question: 'b', answer: 'B', audience: 'ALL', isPublished: true },
+      { question: 'a', answer: 'A', audience: 'ALL', isPublished: true },
+      { question: 'c', answer: 'C', audience: 'ALL', isPublished: false },
     ]);
 
     expect(ordered.map((f) => f.sortOrder)).toEqual([0, 1, 2]);
@@ -86,7 +88,7 @@ describe('faq ordering', () => {
 
   it('is dense from zero, so a reordered list never leaves gaps', () => {
     expect(orderedForWrite([]).map((f) => f.sortOrder)).toEqual([]);
-    expect(orderedForWrite(Array.from({ length: 4 }, () => ({ question: 'q', answer: 'a', isPublished: true })))
+    expect(orderedForWrite(Array.from({ length: 4 }, () => ({ question: 'q', answer: 'a', audience: 'ALL' as const, isPublished: true })))
       .map((f) => f.sortOrder)).toEqual([0, 1, 2, 3]);
   });
 });
@@ -112,11 +114,11 @@ describe('publishedOnly', () => {
 describe('ListPublishedFaqsUseCase', () => {
   it('is the read the apps get, and it never returns a draft', async () => {
     const repo = fakeRepo([
-      { id: 'a', question: 'live', sortOrder: 0, isPublished: true },
-      { id: 'b', question: 'draft', sortOrder: 1, isPublished: false },
+      { id: 'a', question: 'live', sortOrder: 0, audience: 'ALL', isPublished: true },
+      { id: 'b', question: 'draft', sortOrder: 1, audience: 'ALL', isPublished: false },
     ]);
 
-    const published = await new ListPublishedFaqsUseCase(repo).execute();
+    const published = await new ListPublishedFaqsUseCase(repo).execute('CUSTOMER');
     const admin = await new ListFaqsUseCase(repo).execute();
 
     expect(published.map((f) => f.question)).toEqual(['live']);
@@ -125,12 +127,34 @@ describe('ListPublishedFaqsUseCase', () => {
   });
 });
 
+describe('audience split', () => {
+  it('gives each app its own entries plus the shared ones, in order', async () => {
+    const repo = fakeRepo([
+      { id: 'a', question: 'both', sortOrder: 0, audience: 'ALL' },
+      { id: 'b', question: 'customer', sortOrder: 1, audience: 'CUSTOMER' },
+      { id: 'c', question: 'driver', sortOrder: 2, audience: 'DRIVER' },
+      { id: 'd', question: 'driver draft', sortOrder: 3, audience: 'DRIVER', isPublished: false },
+    ]);
+    const useCase = new ListPublishedFaqsUseCase(repo);
+
+    expect((await useCase.execute('CUSTOMER')).map((f) => f.question)).toEqual(['both', 'customer']);
+    expect((await useCase.execute('DRIVER')).map((f) => f.question)).toEqual(['both', 'driver']);
+  });
+
+  it('defaults a missing audience to ALL on the wire', () => {
+    const parsed = replaceFaqsSchema.parse({
+      faqs: [{ question: 'q', answer: 'a', is_published: true }],
+    });
+    expect(parsed.faqs[0]?.audience).toBe('ALL');
+  });
+});
+
 describe('ReplaceFaqsUseCase', () => {
   it('keeps the ids of entries that survive, so an edit does not orphan their history', async () => {
     const repo = fakeRepo([{ id: 'keep', question: 'old', sortOrder: 0 }]);
 
     const saved = await new ReplaceFaqsUseCase(repo, fakeAudit()).execute(
-      [{ id: 'keep', question: 'new wording', answer: 'A', isPublished: true }],
+      [{ id: 'keep', question: 'new wording', answer: 'A', audience: 'ALL', isPublished: true }],
       actor,
     );
 
@@ -143,7 +167,7 @@ describe('ReplaceFaqsUseCase', () => {
     const repo = fakeRepo();
 
     const saved = await new ReplaceFaqsUseCase(repo, fakeAudit()).execute(
-      [{ question: 'brand new', answer: 'A', isPublished: false }],
+      [{ question: 'brand new', answer: 'A', audience: 'ALL', isPublished: false }],
       actor,
     );
 
@@ -160,8 +184,8 @@ describe('ReplaceFaqsUseCase', () => {
 
     const saved = await useCase.execute(
       [
-        { id: 'b', question: 'second', answer: 'B', isPublished: true },
-        { id: 'a', question: 'first', answer: 'A', isPublished: true },
+        { id: 'b', question: 'second', answer: 'B', audience: 'ALL', isPublished: true },
+        { id: 'a', question: 'first', answer: 'A', audience: 'ALL', isPublished: true },
       ],
       actor,
     );
@@ -177,7 +201,7 @@ describe('ReplaceFaqsUseCase', () => {
     ]);
 
     const saved = await new ReplaceFaqsUseCase(repo, fakeAudit()).execute(
-      [{ id: 'a', question: 'kept', answer: 'A', isPublished: true }],
+      [{ id: 'a', question: 'kept', answer: 'A', audience: 'ALL', isPublished: true }],
       actor,
     );
 
@@ -201,8 +225,8 @@ describe('ReplaceFaqsUseCase', () => {
     await expect(
       new ReplaceFaqsUseCase(repo, audit).execute(
         [
-          { id: 'a', question: 'edited', answer: 'A', isPublished: true },
-          { id: 'gone', question: 'deleted by someone else', answer: 'B', isPublished: true },
+          { id: 'a', question: 'edited', answer: 'A', audience: 'ALL', isPublished: true },
+          { id: 'gone', question: 'deleted by someone else', answer: 'B', audience: 'ALL', isPublished: true },
         ],
         actor,
       ),
@@ -217,7 +241,7 @@ describe('ReplaceFaqsUseCase', () => {
     const audit = fakeAudit();
 
     await new ReplaceFaqsUseCase(repo, audit).execute(
-      [{ question: 'its replacement', answer: 'A', isPublished: true }],
+      [{ question: 'its replacement', answer: 'A', audience: 'ALL', isPublished: true }],
       actor,
     );
 
@@ -231,7 +255,7 @@ describe('ReplaceFaqsUseCase', () => {
 });
 
 describe('replaceFaqsSchema', () => {
-  const valid = { question: 'Who pays for meals?', answer: 'You do, directly.', is_published: true };
+  const valid = { question: 'Who pays for meals?', answer: 'You do, directly.', audience: 'ALL' as const, is_published: true };
 
   it('accepts an entry with no id as a new one', () => {
     expect(replaceFaqsSchema.parse({ faqs: [valid] }).faqs[0]?.id).toBeUndefined();

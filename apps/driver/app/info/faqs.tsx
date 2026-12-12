@@ -1,7 +1,7 @@
 import { Feather } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { type ReactElement, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 import type { FaqDto } from '@driverzone/contracts';
 import { useFaqs } from '@/features/faq/useFaqs';
@@ -128,6 +128,25 @@ function formatSavedAt(date: Date): string {
   return date.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 }
 
+/** Makes web addresses in an answer tappable, so a how-to video opens from the list. */
+function withLinks(answer: string): (string | ReactElement)[] {
+  // The capture group keeps the addresses in the result, at the odd positions.
+  return answer.split(/(https?:\/\/\S+)/).map((part, index) =>
+    index % 2 === 0 ? (
+      part
+    ) : (
+      <Text
+        key={index}
+        style={styles.link}
+        accessibilityRole="link"
+        onPress={() => void Linking.openURL(part)}
+      >
+        {part}
+      </Text>
+    ),
+  );
+}
+
 function FaqRow({
   faq,
   open,
@@ -159,7 +178,7 @@ function FaqRow({
 
       {open ? (
         <Animated.View entering={FadeIn.duration(160)} exiting={FadeOut.duration(120)}>
-          <Text style={styles.answer}>{faq.answer}</Text>
+          <Text style={styles.answer}>{withLinks(faq.answer)}</Text>
         </Animated.View>
       ) : null}
     </Animated.View>
@@ -219,6 +238,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.md,
     paddingBottom: space.md,
   },
+  link: { color: colors.fg, textDecorationLine: 'underline' },
 
   errorTitle: {
     ...text.label,

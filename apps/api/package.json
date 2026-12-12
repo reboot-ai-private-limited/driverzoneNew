@@ -9,6 +9,7 @@
     "seed": "tsx src/scripts/seed.ts",
     "bootstrap": "tsx src/scripts/bootstrap.ts",
     "seed:faqs": "tsx src/scripts/seedFaqs.ts",
+    "seed:video-faqs": "tsx src/scripts/seedVideoFaqs.ts",
     "clean": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\"",
     "build": "pnpm clean && tsc --noEmit && node esbuild.config.mjs",
     "start": "node dist/server.js",

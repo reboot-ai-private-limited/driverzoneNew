@@ -32,7 +32,7 @@ await esbuild.build({
    * STAGING_UNSAFE is set. `bootstrap.ts` (dist/scripts/bootstrap.js) is its production-safe
    * sibling: one real admin plus the starter zones — the `bootstrap` service.
    */
-  entryPoints: ['src/server.ts', 'src/worker.ts', 'src/scripts/seed.ts', 'src/scripts/bootstrap.ts', 'src/scripts/seedFaqs.ts'],
+  entryPoints: ['src/server.ts', 'src/worker.ts', 'src/scripts/seed.ts', 'src/scripts/bootstrap.ts', 'src/scripts/seedFaqs.ts', 'src/scripts/seedVideoFaqs.ts'],
   bundle: true,
   platform: 'node',
   format: 'esm',

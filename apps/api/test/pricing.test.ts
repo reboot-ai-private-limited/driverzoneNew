@@ -11,6 +11,7 @@ import {
   inWindow,
   istCalendarDaysInclusive,
   istWallClockMinutes,
+  roundTripDays,
   splitFare,
   surchargeFor,
   type CancellationConfig,
@@ -63,6 +64,34 @@ describe('istWallClockMinutes', () => {
   it('wraps rather than going negative for a UTC instant before 18:30 the previous day', () => {
     // 02:00 IST is 20:30 UTC on the PREVIOUS calendar day — the case a naive `%` gets wrong.
     expect(istWallClockMinutes(ist(2, 0))).toBe(120);
+  });
+});
+
+describe('roundTripDays', () => {
+  const at = (iso: string): Date => new Date(iso);
+
+  it('charges a 12-hour same-day round trip as two days when a day is sold on 10 hours', () => {
+    // 08:00 IST to 20:00 IST. The calendar says one day; the driver is out for twelve hours, and a
+    // day is only sold on ten. This is the booking that used to cost one day's rate.
+    expect(roundTripDays(at('2026-05-18T02:30:00Z'), at('2026-05-18T14:30:00Z'), 10)).toBe(2);
+  });
+
+  it('keeps a trip of exactly the day length at one day', () => {
+    expect(roundTripDays(at('2026-05-18T02:30:00Z'), at('2026-05-18T12:30:00Z'), 10)).toBe(1);
+  });
+
+  it('keeps a short same-day trip at one day', () => {
+    expect(roundTripDays(at('2026-05-18T04:00:00Z'), at('2026-05-18T12:00:00Z'), 10)).toBe(1);
+  });
+
+  it('never goes below the calendar-day count', () => {
+    // 23:00 IST to 01:00 IST is two hours of driving but two calendar days.
+    expect(roundTripDays(at('2026-05-18T17:30:00Z'), at('2026-05-18T19:30:00Z'), 10)).toBe(2);
+  });
+
+  it('rounds a long multi-day span up by hours when that exceeds the calendar days', () => {
+    // 08:00 IST on the 18th to 20:00 IST on the 19th is 36h: 4 days of 10h, 2 calendar days.
+    expect(roundTripDays(at('2026-05-18T02:30:00Z'), at('2026-05-19T14:30:00Z'), 10)).toBe(4);
   });
 });
 

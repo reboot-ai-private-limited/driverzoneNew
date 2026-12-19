@@ -10,8 +10,8 @@ import {
   computeIncityFare,
   computeOutstationFare,
   computeOutstationVariantFare,
-  istCalendarDaysInclusive,
   oneWayDrivingDays,
+  roundTripDays,
   type FareConfig,
   type PickupZoneFare,
 } from '../../../pricing/pricing.public.js';
@@ -249,7 +249,9 @@ export class CreateQuoteUseCase {
     /*
      * HOW MANY DAYS THE BAND FARE IS BEING CHARGED FOR.
      *
-     * A ROUND_TRIP spans days based on the calendar interval between `scheduledAt` and `returnAt`.
+     * A ROUND_TRIP spans the larger of the calendar days between `scheduledAt` and `returnAt` and
+     * the hours out divided into `outstation.hours_per_day` days — so a 12-hour same-day return is
+     * two days, not one, when a day is sold on ten hours.
      * A ONE_WAY trip scales forward days by the route's travel duration in 10-hour increments,
      * and adds extra days for driver return travel when the drive is long (or exceeds 8h on day 1).
      */
@@ -257,7 +259,7 @@ export class CreateQuoteUseCase {
     let extraDays = 0;
 
     if (direction === 'ROUND_TRIP' && input.returnAt !== undefined) {
-      days = istCalendarDaysInclusive(scheduledAt, input.returnAt);
+      days = roundTripDays(scheduledAt, input.returnAt, snapshot['outstation.hours_per_day']);
     } else if (direction === 'ONE_WAY') {
       const minutes = await this.distance.travelDurationMinutes(input.pickup, input.drop);
       if (minutes !== null) {

@@ -31,6 +31,8 @@ export { inWindow, istCalendarDaysInclusive, istWallClockMinutes } from './domai
 
 export { oneWayDrivingDays } from './domain/oneWayDrivingDays.js';
 
+export { roundTripDays } from './domain/roundTripDays.js';
+
 export {
   computeWaitingCharge,
   computeDriverLateFine,

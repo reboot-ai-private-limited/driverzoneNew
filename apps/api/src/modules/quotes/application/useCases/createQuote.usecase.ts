@@ -249,9 +249,8 @@ export class CreateQuoteUseCase {
     /*
      * HOW MANY DAYS THE BAND FARE IS BEING CHARGED FOR.
      *
-     * A ROUND_TRIP spans the larger of the calendar days between `scheduledAt` and `returnAt` and
-     * the hours out divided into `outstation.hours_per_day` days — so a 12-hour same-day return is
-     * two days, not one, when a day is sold on ten hours.
+     * A ROUND_TRIP spans the calendar days between `scheduledAt` and `returnAt`. Only a same-day
+     * return is counted by hours, in `outstation.hours_per_day` days (see `roundTripDays`).
      * A ONE_WAY trip scales forward days by the route's travel duration in 10-hour increments,
      * and adds extra days for driver return travel when the drive is long (or exceeds 8h on day 1).
      */

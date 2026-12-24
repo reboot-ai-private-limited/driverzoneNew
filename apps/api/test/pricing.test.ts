@@ -89,9 +89,13 @@ describe('roundTripDays', () => {
     expect(roundTripDays(at('2026-05-18T17:30:00Z'), at('2026-05-18T19:30:00Z'), 10)).toBe(2);
   });
 
-  it('rounds a long multi-day span up by hours when that exceeds the calendar days', () => {
-    // 08:00 IST on the 18th to 20:00 IST on the 19th is 36h: 4 days of 10h, 2 calendar days.
-    expect(roundTripDays(at('2026-05-18T02:30:00Z'), at('2026-05-19T14:30:00Z'), 10)).toBe(4);
+  it('charges a multi-day trip by calendar days, not by the hours the driver sleeps', () => {
+    // 09:00 IST on the 18th to 10:00 IST on the 20th is 49h but three days. This was sold as five.
+    expect(roundTripDays(at('2026-05-18T03:30:00Z'), at('2026-05-20T04:30:00Z'), 10)).toBe(3);
+  });
+
+  it('charges an 08:00 to 20:00 next-day return as two days', () => {
+    expect(roundTripDays(at('2026-05-18T02:30:00Z'), at('2026-05-19T14:30:00Z'), 10)).toBe(2);
   });
 });
 

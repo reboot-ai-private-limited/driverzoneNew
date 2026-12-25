@@ -16,7 +16,7 @@ export interface RecordLocationPingsResult {
  * APPLICATION — where a driver is.
  *
  * `MongoDriverPool` runs `$geoNear` against `lastLocation` and drops anything whose
- * `lastLocationAt` is older than two minutes, so this is not telemetry: it is the thing that
+ * `lastLocationAt` is older than two hours, so this is not telemetry: it is the thing that
  * makes a driver dispatchable at all. A driver on duty who stops pinging silently leaves the
  * pool, which is the intended behaviour — a phone that stopped reporting is not evidence of
  * where anyone is.

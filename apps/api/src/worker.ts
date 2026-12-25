@@ -30,20 +30,19 @@ const ABANDONED_PAYMENT_MINUTES = 30;
 /**
  * How long an on-duty driver may report no position before they are taken off duty.
  *
- * DELIBERATELY MUCH WIDER THAN DISPATCH'S OWN WINDOW. `MongoDriverPool` stops offering trips to a
- * driver whose fix is over two minutes old, and that is the right threshold for "can I route a
- * trip to them right now". This is a different question — "has this handset gone for good" — and
- * answering it on a two-minute silence would knock a working driver offline for a tunnel, a lift
- * or a signal dead spot, which is a far worse bug than the one this sweep exists to fix.
+ * DELIBERATELY WIDER THAN DISPATCH'S OWN WINDOW. `MongoDriverPool` stops offering trips to a
+ * driver whose fix is over two hours old. This is a different question — "has this handset gone
+ * for good" — and answering it too early knocks a working driver offline, which is a far worse bug
+ * than the one this sweep exists to fix.
  *
- * Two hours. It was fifteen, but installed driver apps request native location updates with a
+ * Four hours. It was fifteen minutes, then two hours, but installed driver apps request native location updates with a
  * 50 m minimum displacement, so a driver parked and waiting for a trip sends NO fixes at all and
  * was being taken offline while still working. Dispatch is unaffected by this number — it has its
- * own two-minute freshness filter — so the cost of the longer window is only that a genuinely
+ * own two-hour freshness filter — so the cost of the longer window is only that a genuinely
  * dead handset reads "online" in the panel for longer. Lower it again once the app's
  * `distanceInterval` is 0 (apps/driver/src/duty/locationPings.ts) and old builds have aged out.
  */
-const STALE_PRESENCE_MINUTES = 120;
+const STALE_PRESENCE_MINUTES = 240;
 
 async function main(): Promise<void> {
   loadEnv();

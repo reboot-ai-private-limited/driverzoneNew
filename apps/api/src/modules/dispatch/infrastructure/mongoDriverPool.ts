@@ -14,8 +14,19 @@ import type { DriverPoolPort, DriverPoolQuery } from '../domain/ports.js';
  * this is a pipeline rather than a `find`.
  */
 
-/** A position older than this is not evidence of where a driver is now. */
-const MAX_POSITION_AGE_MS = 2 * 60_000;
+/**
+ * A driver whose last position is older than this is not rung.
+ *
+ * TWO HOURS, AND IT USED TO BE TWO MINUTES. Installed driver apps only send a position after moving
+ * 50 m, so a driver parked and waiting for work went silent and dropped out of every wave two
+ * minutes later while their app still said "online". For them the old position is still the right
+ * one: moving 50 m would have sent a new one.
+ *
+ * THE COST: a dead, offline or force-stopped phone looks the same as a parked one, so it can be
+ * rung for up to two hours and its offer has to lapse. Bring this back to 2-3 minutes once
+ * `distanceInterval` is 0 (apps/driver/src/duty/locationPings.ts) and old builds have aged out.
+ */
+const MAX_POSITION_AGE_MS = 2 * 60 * 60_000;
 
 interface DriverRow {
   _id: mongoose.Types.ObjectId;

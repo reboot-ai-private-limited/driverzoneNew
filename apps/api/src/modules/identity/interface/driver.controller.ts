@@ -214,7 +214,7 @@ export function makeDriverControllers(deps: DriverControllerDeps): DriverControl
 
     /**
      * A batch of GPS fixes. This is what keeps a driver in the dispatch pool — `MongoDriverPool`
-     * drops anything whose `lastLocationAt` is more than two minutes old.
+     * drops anything whose `lastLocationAt` is more than two hours old.
      */
     recordLocation: asyncHandler(async (req, res) => {
       const input = sendLocationPingsSchema.parse(req.body);
